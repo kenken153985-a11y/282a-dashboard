@@ -1,0 +1,23 @@
+name: update-dashboard-data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0,30 0-6 * * 1-5'  # JST 9:00-15:30 weekdays
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python fetch.py
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add data.json
+          git commit -m "update data" || echo "no changes"
+          git push
