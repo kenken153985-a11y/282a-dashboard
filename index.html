@@ -1,23 +1,18 @@
-name: update-dashboard-data
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '0,30 0-6 * * 1-5'  # JST 9:00-15:30 weekdays
-permissions:
-  contents: write
-jobs:
-  update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: pip install -r requirements.txt
-      - run: python fetch.py
-      - run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add data.json
-          git commit -m "update data" || echo "no changes"
-          git push
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>半導体戦略ダッシュボード Ver2</title><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef2ff;margin:0}header{padding:18px 16px;background:#111936;position:sticky;top:0;z-index:2}h1{font-size:22px;margin:0 0 6px}.sub{color:#aab3d6;font-size:13px}.wrap{padding:14px;max-width:1100px;margin:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.card{background:#151d3a;border:1px solid #263257;border-radius:14px;padding:14px;box-shadow:0 8px 24px #0004}.big{font-size:28px;font-weight:800}.pos{color:#ff7a45}.neg{color:#55a7ff}.neu{color:#d7dbea}.tag{font-size:12px;color:#aab3d6}.section{margin:20px 0 10px;font-size:18px}table{width:100%;border-collapse:collapse;background:#151d3a;border-radius:14px;overflow:hidden}th,td{padding:10px;border-bottom:1px solid #263257;text-align:left;font-size:14px}th{background:#1b2549;color:#cbd5ff;position:sticky;top:72px}tr:hover{background:#1b2549}.pill{display:inline-block;padding:3px 8px;border-radius:999px;background:#263257;color:#cbd5ff;font-size:12px}.footer{color:#aab3d6;font-size:12px;margin:22px 0}.btn{border:1px solid #3b4a7d;background:#1b2549;color:#eef2ff;border-radius:10px;padding:8px 10px;margin:4px;cursor:pointer}.btn.active{background:#304fc9}.note{line-height:1.6;color:#d9defa}.warn{color:#ffd166}</style></head><body><header><h1>半導体戦略ダッシュボード Ver2</h1><div class="sub" id="updated">読み込み中...</div></header><div class="wrap">
+<div class="grid" id="summary"></div>
+<h2 class="section">資金循環</h2><div class="card note" id="flow">読み込み中...</div>
+<h2 class="section">主要イベント</h2><div class="grid" id="events"></div>
+<h2 class="section">銘柄一覧</h2><div><button class="btn active" onclick="filterGroup('ALL',this)">全部</button><button class="btn" onclick="filterGroup('ETF',this)">ETF</button><button class="btn" onclick="filterGroup('設備投資',this)">設備投資</button><button class="btn" onclick="filterGroup('AI需要',this)">AI需要</button><button class="btn" onclick="filterGroup('メモリ',this)">メモリ</button><button class="btn" onclick="filterGroup('市場',this)">市場</button></div>
+<table><thead><tr><th>銘柄</th><th>分類</th><th>役割</th><th>現在値</th><th>前日比</th><th>%</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="footer">投資判断用の監視画面です。株価取得元の都合で遅延・欠損が出る場合があります。売買はご自身の判断でお願いします。</div>
+</div><script>
+let DATA=null, GROUP='ALL';
+function cls(v){return v>0?'pos':v<0?'neg':'neu'}
+function fmt(v){return (v===null||v===undefined)?'-':Number(v).toLocaleString('ja-JP')}
+function pct(v){return (v===null||v===undefined)?'-':(v>0?'+':'')+v.toFixed(2)+'%'}
+function filterGroup(g,el){GROUP=g;document.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderRows()}
+function render(data){DATA=data;document.getElementById('updated').textContent='更新: '+data.updated_at;document.getElementById('summary').innerHTML=data.scores.map(s=>`<div class="card"><div class="tag">${s.name}</div><div class="big ${cls(s.change_pct||0)}">${pct(s.change_pct)}</div><div>${s.judge}</div></div>`).join('');let c=data.comparison;document.getElementById('flow').innerHTML=`<b>2644 vs 282A：</b><span class="${cls(c['2644_vs_282A']||0)}">${pct(c['2644_vs_282A'])}</span><br>${c.message}<br><span class="warn">見方：</span>2644が強い日は「製造装置・設備投資」へ資金、282Aが強い日は「半導体集中・値幅狙い」へ資金と仮説を置く。`;document.getElementById('events').innerHTML=data.events.map(e=>`<div class="card"><div class="tag">${e.name}</div><div class="big">あと${e.days_left}日</div><div>${e.date}</div><div class="tag">${e.importance}</div></div>`).join('');renderRows()}
+function renderRows(){let rows=DATA.rows.filter(r=>GROUP==='ALL'||r.group===GROUP);document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td><b>${r.name}</b><br><span class="tag">${r.symbol}</span></td><td><span class="pill">${r.group}</span></td><td>${r.role}</td><td>${fmt(r.price)}</td><td class="${cls(r.change||0)}">${fmt(r.change)}</td><td class="${cls(r.change_pct||0)}">${pct(r.change_pct)}</td></tr>`).join('')}
+fetch('data.json?ts='+Date.now()).then(r=>r.json()).then(render).catch(()=>{document.getElementById('updated').textContent='data.jsonが未生成です。GitHub Actionsを実行してください。';});
+</script></body></html>
